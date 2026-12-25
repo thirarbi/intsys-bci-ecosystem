@@ -161,3 +161,146 @@ def belajar(troops, kills, p, rng):
                             np.maximum(p.theta_min, troops.theta - p.delta),
                             troops.theta)
     return observed
+
+# ===================================================
+# PREDATOR: EaglePair (R1)
+# ===================================================
+@dataclass
+class EaglePair:
+    skill: float
+    present: bool = True
+
+    def n_hunts(self, t, p):
+        """(adult hunts, fledgling hunts) this week [20:11]."""
+        if not self.present:
+            return 0, 0
+        adult = p.n_adults * p.attempts
+        fledge = int(p.n_adults * p.attempts * p.chick_eff) if (
+            t >= p.fledge_week and p.n_adults > 0) else 0
+        return adult, fledge
+
+    def berburu(self, t, troops, alert, action, p, rng):
+        """PREDATOR: one week of hunting. Returns kills and attacked per troop.
+        Sequential on purpose: each kill shrinks the troop, which lowers the
+        next hunt's success through the refuge term (n/n_start)^refuge_exp."""
+        T = len(troops.n)
+        kills = np.zeros(T, dtype=int)
+        attacked = np.zeros(T, dtype=bool)
+        adult, fledge = self.n_hunts(t, p)
+        n_now = troops.n.copy()
+        pref = troops.column("preference")
+        vuln = np.asarray(p.vuln)
+        for h in range(adult + fledge):
+            idx = np.flatnonzero(n_now >= 1)           # only troops with members
+            if idx.size == 0:
+                break
+            if rng.random() < p.epsilon:                # random target [10:41]
+                i = rng.choice(idx)
+            else:                                       # preference * n/n_start
+                wt = pref[idx] * n_now[idx] / troops.n_start[idx]
+                i = rng.choice(idx, p=wt / wt.sum())
+            # FLUSH_AMBUSH needs an alert target and both adults [15:04];
+            # fledgling hunts are solitary
+            pair_hunt = h < adult and p.n_adults >= 2
+            mult = p.flush_mult if (alert[i] and pair_hunt) else 1.0
+            ps = self.skill * vuln[action[i]] * mult * (
+                n_now[i] / troops.n_start[i]) ** p.refuge_exp
+            attacked[i] = True
+            if rng.random() < min(1.0, ps):
+                kills[i] += 1
+                n_now[i] -= 1
+        if p.eagle_learning and adult + fledge > 0:     # R1 [06:07]
+            per_eagle = kills.sum() / ((adult + fledge) / p.attempts)
+            self.skill += p.gamma * per_eagle * (1 - self.skill / p.skill_max) * 0.5
+        return kills, attacked
+
+
+# ===================================================
+# SUPERVISOR (B4)
+# ===================================================
+@dataclass
+class Supervisor:
+    k_star: float          # weekly kill limit, fixed BEFORE release [22:55]
+    delay: int             # review delay d in weeks [13:00]
+    breach_week: int | None = None
+
+    def evaluasi(self, t, total_kills, eagles):
+        """If kills > K*, wait `delay` weeks, then withdraw the eagles."""
+        if self.breach_week is None and total_kills > self.k_star:
+            self.breach_week = t
+        if self.breach_week is not None and t >= self.breach_week + self.delay:
+            eagles.present = False
+
+
+# ===================================================
+# RUN
+# ===================================================
+@dataclass
+class Result:
+    p: Params
+    N: np.ndarray            # total population at the start of week t, len weeks+1
+    N_species: np.ndarray    # (weeks+1, n_species)
+    kills: np.ndarray        # kills during week t
+    growth: np.ndarray       # births minus nothing: logistic growth during week t
+    skill: np.ndarray        # eagle skill at the start of week t
+    mean_w: np.ndarray
+    actions: np.ndarray      # (weeks, 4) troops per action during week t
+    removed_week: int | None
+    troops: Troops           # final state
+    branches: dict = field(default_factory=dict)
+
+
+def run(p: Params, seed: int, w_init=None, theta_init=None) -> Result:
+    """One simulation. w_init/theta_init let the re-exposure test start
+    from learned troop states (populations always start at their start size)."""
+    rng = np.random.default_rng(seed)
+    troops = Troops.create(p)
+    if w_init is not None:
+        troops.w = np.array(w_init, dtype=float)
+        troops.theta = np.array(theta_init, dtype=float)
+    cap = p.cap_factor * troops.n_start
+    eagles = EaglePair(p.skill0, present=p.n_adults > 0)
+    sup = Supervisor(p.k_star, p.delay)
+    W, S = p.weeks, len(SPECIES)
+    N = np.empty(W + 1)
+    Nsp = np.empty((W + 1, S))
+    skill = np.empty(W + 1)
+    mw = np.empty(W + 1)
+    kills_t = np.zeros(W)
+    growth_t = np.zeros(W)
+    acts = np.zeros((W, 4), dtype=int)
+    branches = dict.fromkeys(["alarm", "makan", "mobbing", "dekati_manusia",
+                              "sembunyi", "siarkan", "belajar", "habituasi"], 0)
+    removed_week = None
+    alarm_in = 0.0
+    for t in range(W + 1):
+        N[t] = troops.n.sum()
+        Nsp[t] = np.bincount(troops.species, troops.n, minlength=S)
+        skill[t] = eagles.skill
+        mw[t] = troops.w.mean()
+        if t == W:
+            break
+        heard, mixed, human = amati(troops, alarm_in, p, rng)
+        troops.w = np.where(heard, troops.w + p.beta * (1 - troops.w), troops.w)  # R2 [08:15]
+        alert, troops.action = pilih_aksi(troops, mixed, human, p)
+        kills, attacked = eagles.berburu(t, troops, alert, troops.action, p, rng)
+        alarm_in = siarkan_alarm(alert, kills, attacked, p)
+        observed = belajar(troops, kills, p, rng)
+        g = p.r * troops.n * (1 - troops.n / cap) * np.where(alert, 1 - p.forage_cost, 1.0)
+        troops.n = np.maximum(troops.n + g - kills, 0.0)
+        was_present = eagles.present
+        sup.evaluasi(t, kills.sum(), eagles)
+        if was_present and not eagles.present:
+            removed_week = t
+        kills_t[t], growth_t[t] = kills.sum(), g.sum()
+        acts[t] = np.bincount(troops.action, minlength=4)
+        branches["alarm"] += int(heard.sum())
+        branches["makan"] += int(acts[t, MAKAN])
+        branches["sembunyi"] += int(acts[t, SEMBUNYI_SENYAP])
+        branches["dekati_manusia"] += int(acts[t, DEKATI_MANUSIA])
+        branches["mobbing"] += int(acts[t, MOBBING])
+        branches["siarkan"] += int(alert.sum())
+        branches["belajar"] += int(observed.sum())
+        branches["habituasi"] += int((~observed).sum())
+    return Result(p, N, Nsp, kills_t, growth_t, skill, mw, acts,
+                  removed_week, troops, branches)
