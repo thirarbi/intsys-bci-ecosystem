@@ -76,6 +76,7 @@ bci_atl/
   experiments.py  scenarios A-G, 2x2 design, sweeps, re-exposure, sensitivity
   figures.py      Fig. 6, 7, 7b, 7c and the sweep figure
   main.py         regenerates everything with one command
+  RESULTS.md      Table IX, claim verdicts, and facts for sections VI-D and VI-E
   lampiran.py     single-file version for the report appendix
   tests/          pytest suite (includes a check that lampiran.py equals model.py)
   results/        CSV, NPZ and PNG output
