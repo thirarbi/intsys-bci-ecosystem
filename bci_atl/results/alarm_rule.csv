@@ -1,0 +1,7 @@
+aturan,skenario,N260,w_104,w_260
+"bobot 1 / 0,3 / 0 (dipakai)",A,1033.681,0.819,0.810
+"bobot 1 / 0,3 / 0 (dipakai)",E,1768.049,0.149,0.031
+hanya jika kehilangan (1/0/0),A,1028.710,0.696,0.642
+hanya jika kehilangan (1/0/0),E,1768.568,0.128,0.027
+semua siaga memanggil penuh (1/1/1),A,1044.885,0.872,0.867
+semua siaga memanggil penuh (1/1/1),E,1751.237,0.855,0.856
