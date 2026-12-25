@@ -3,13 +3,59 @@
 Simulation for Bagian VI (block diagram, flowchart, pseudocode, simulation) of a
 TF4108 *Sistem Cerdas* group report. The report argues that intelligence comes from
 interacting ecosystem components (data, algorithm, computation, humans, application,
-regulation) rather than from the algorithm alone. The case is a video about two
+regulation) rather than from the algorithm alone. The case is
+[a video about the BCI ecosystem](https://www.youtube.com/watch?v=tpVMz5f_MFo): two
 harpy eagles released on Barro Colorado Island (BCI), where the monkeys had never
-met an aerial predator.
+met an aerial predator. Tags such as `[08:07]` in the diagrams and code comments are
+timestamps in that video.
 
 > **The model is illustrative and uncalibrated.** The video's numbers are a
 > narrative, not field data. Nothing here predicts the real island; the results
 > describe the model's own behaviour.
+
+## How the system works
+
+### Block diagram: who interacts with whom
+
+![Block diagram of the multi-agent BCI system](graphs/Fig4_Diagram_Blok.png)
+
+Three kinds of actor share one environment (the island: population `N`, kills, forest
+structure). Each week:
+
+1. **Prey agents (monkey troops)** take in the eagle, alarms and humans, compare their
+   threat estimate `w` with a threshold `theta`, and output an action plus an alarm.
+2. **The predator agent (the eagle pair)** reads canopy movement, picks a target and a
+   tactic (solo or flush-ambush) according to its skill `s`, and hunts.
+3. **The environment** records the result: who was killed and the new population.
+4. **The supervisor (human-on-the-loop)** monitors kills, compares them with the
+   limit `K*`, and decides when to act, after a delay `d`.
+
+The dashed arrows are the feedback loops that make the system more than one algorithm:
+
+| Loop | What it does | In the code |
+|---|---|---|
+| **B1** learning from loss | a troop that loses a member raises `w` and lowers `theta` | `belajar` |
+| **R2** alarms from other agents | a troop that hears an alarm raises its `w` | `amati`, `siarkan_alarm`, and the `w` update in `run` |
+| **R1** success raises skill | each kill makes the eagles better hunters | `EaglePair.berburu` |
+| **B4** human intervention with delay | kills above `K*` lead to eagle removal `d` weeks later | `Supervisor.evaluasi` |
+
+R1 and R2 reinforce (more kills, more skill; more alarms, more vigilance), while B1 and
+B4 balance. The simulation shows how these loops trade off.
+
+### Flowchart: what one troop does each week
+
+![Flowchart of the ATL rule for one troop](graphs/Fig5_Flowchart_ATL.png)
+
+The flowchart is the ATL (Adaptive Threat Learning) rule for a single troop, repeated
+every week:
+
+1. **Observe** the environment (`amati`). If another troop raised an alarm, update `w`
+   by social learning (R2).
+2. **Decide.** If `w < theta` the troop eats. Otherwise it is alert and picks, in
+   priority order: *mob* (large troop, mixed species), *approach humans*, or *hide
+   quietly*. Alert troops broadcast an alarm (`pilih_aksi`, `siarkan_alarm`).
+3. **Learn.** If a member was lost and the loss was observed, update `w` and `theta`
+   (B1). Otherwise `w` decays slowly (habituation).
 
 ## What the model is
 
