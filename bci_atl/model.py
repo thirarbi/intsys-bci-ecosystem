@@ -9,10 +9,10 @@ Params are guesses chosen to shown mechanism.
 
 TIMESTEP: 1 Week, synchronous updates. Actions are chosen form the start of week.
 """
-
-import numpy as np
 from __future__ import annotations
 from dataclasses import dataclass, field
+import numpy as np
+
 
 # ===================================================
 # ACTIONS
