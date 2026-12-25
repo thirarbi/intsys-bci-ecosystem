@@ -19,7 +19,16 @@ def md_table(head, rows):
 
 
 def ci_cell(row, i):
-    return f"{float(row[2 + 3 * i]):.1f} [{float(row[3 + 3 * i]):.1f}, {float(row[4 + 3 * i]):.1f}]"
+    d = 2 if i == 6 else 1  # mean w is shown with 2 decimals
+    return f"{float(row[2 + 3 * i]):.{d}f} [{float(row[3 + 3 * i]):.{d}f}, {float(row[4 + 3 * i]):.{d}f}]"
+
+
+TABLE_IX_HEAD = ["id", "skenario", "kill puncak/minggu", "minggu puncak", "kill tahun 1",
+                 "N52 (%)", "N104 (%)", "N260 (%)", "w akhir"]
+
+
+def table_ix_md(rows):
+    return md_table(TABLE_IX_HEAD, [r[:2] + [ci_cell(r, i) for i in range(7)] for r in rows]) + "\n"
 
 
 def main():
@@ -38,10 +47,8 @@ def main():
     rows, per_seed = E.scenarios_table(runs)
     head = ["id", "skenario"] + [f"{c}_{s}" for c in E.COLS for s in ("mean", "lo", "hi")]
     E.write_csv("table_ix.csv", head, rows)
-    short = ["id", "skenario", "kill puncak/minggu", "minggu puncak", "kill tahun 1",
-             "N52 (%)", "N104 (%)", "N260 (%)", "w akhir"]
     with open(E.RESULTS / "table_ix.md", "w") as f:
-        f.write(md_table(short, [r[:2] + [ci_cell(r, i) for i in range(7)] for r in rows]) + "\n")
+        f.write(table_ix_md(rows))
 
     log("2x2 factorial")
     E.write_csv("factorial.csv", ["efek", "mean", "lo", "hi"], E.factorial(per_seed))

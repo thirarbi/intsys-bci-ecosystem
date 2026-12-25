@@ -77,20 +77,21 @@ def fig6():
     band(ax[2], wk, d["skill"], "A", color=C["red"], ls="-")
     band(ax[2], wk, d["mean_w"], "A", color=C["blue"], ls="--")
     ax[2].set_ylabel("Nilai (0-1)")
+    ax[2].set_ylim(0, 1.0)
     ax[2].set_xlabel("Minggu")
-    ax[2].text(150, d["skill"].mean(axis=0)[150] - 0.12, "keterampilan elang $s$",
-               color=C["red"], ha="center")
-    ax[2].text(150, d["mean_w"].mean(axis=0)[150] - 0.13, "rerata bobot ancaman $w$",
-               color=C["blue"], ha="center")
+    ax[2].text(170, 0.92, "keterampilan elang $s$", color=C["red"], ha="center")
+    ax[2].text(170, 0.64, "rerata bobot ancaman $w$", color=C["blue"], ha="center")
     for a, tag in zip(ax, "abc"):
         a.axvline(peak, color="#777777", ls=(0, (4, 3)), lw=0.7)
         a.axvline(70, color="#777777", ls=":", lw=0.9)
-        a.text(0.02, 0.92, f"({tag})", transform=a.transAxes, va="top", fontweight="bold")
+        y, va = (0.95, "top") if tag != "c" else (0.06, "bottom")
+        a.text(0.985, y, f"({tag})", transform=a.transAxes, va=va, ha="right",
+               fontweight="bold")
     ymax = ax[0].get_ylim()[1]
     ax[0].text(peak + 3, ymax * 0.97, f"puncak, minggu {peak}", va="top", fontsize=8)
     ax[0].text(73, ymax * 0.80, "minggu 70:\nanak elang\nberburu", va="top", fontsize=8)
     ax[2].set_xlim(0, wk[-1])
-    fig.subplots_adjust(left=0.19, right=0.97, top=0.99, bottom=0.075)
+    fig.subplots_adjust(left=0.19, right=0.97, top=0.99, bottom=0.10)
     finish(fig, "fig6_baseline.png")
 
 
@@ -106,10 +107,10 @@ def fig7():
         a.set_xlim(0, 260)
         a.legend(loc=loc, frameon=False)
     ax[0].set_ylabel("Populasi (% N$_0$)")
-    ax[0].text(0.02, 0.06, "(a)", transform=ax[0].transAxes, fontweight="bold")
-    ax[1].text(0.02, 0.06, "(b)", transform=ax[1].transAxes, fontweight="bold")
+    ax[0].text(0.02, 0.04, "(a)", transform=ax[0].transAxes, fontweight="bold")
+    ax[1].text(0.985, 0.04, "(b)", transform=ax[1].transAxes, ha="right", fontweight="bold")
     ax[0].set_ylim(20, 106)
-    fig.subplots_adjust(left=0.075, right=0.99, top=0.99, bottom=0.18)
+    fig.subplots_adjust(left=0.075, right=0.99, top=0.99, bottom=0.20)
     finish(fig, "fig7_skenario.png")
 
 
@@ -117,15 +118,15 @@ def fig7b():
     d = load("A")
     sh = d["shares"].mean(axis=0)  # (weeks, 4)
     wk = np.arange(sh.shape[0])
-    fig, ax = plt.subplots(figsize=(COL, 2.9))
+    fig, ax = plt.subplots(figsize=(COL, 3.1))
     ax.stackplot(wk, sh.T, colors=ACTION_COLOR, labels=ACTION_LABEL, lw=0, alpha=0.95)
     ax.set_xlim(0, wk[-1])
     ax.set_ylim(0, 1)
     ax.set_xlabel("Minggu")
     ax.set_ylabel("Proporsi troop")
     ax.axvline(70, color="white", ls=":", lw=0.9)
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=2, frameon=False)
-    fig.subplots_adjust(left=0.16, right=0.98, top=0.98, bottom=0.30)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.19), ncol=2, frameon=False)
+    fig.subplots_adjust(left=0.16, right=0.98, top=0.98, bottom=0.34)
     finish(fig, "fig7b_aksi.png")
 
 
@@ -147,7 +148,7 @@ def fig7c():
     ax.set_xticks(range(len(ids)), [names[i] for i in ids])
     ax.set_ylabel("Kematian dalam\n52 minggu (ekor)")
     ax.set_xlabel("Riwayat sebelum pelepasan ulang")
-    fig.subplots_adjust(left=0.2, right=0.98, top=0.98, bottom=0.27)
+    fig.subplots_adjust(left=0.2, right=0.98, top=0.98, bottom=0.30)
     finish(fig, "fig7c_reeksposur.png")
 
 
@@ -164,8 +165,9 @@ def fig8():
         a.plot(x, m, "o-", color=C["blue"], ms=3.5)
         a.set_xlabel(xl)
         a.set_ylabel("Populasi minggu 260\n(% N$_0$)")
-        a.text(0.02, 0.92, f"({tag})", transform=a.transAxes, va="top", fontweight="bold")
-    fig.subplots_adjust(left=0.2, right=0.97, top=0.98, bottom=0.11)
+        x_, ha_ = (0.985, "right") if tag == "a" else (0.02, "left")
+        a.text(x_, 0.06, f"({tag})", transform=a.transAxes, ha=ha_, fontweight="bold")
+    fig.subplots_adjust(left=0.2, right=0.97, top=0.98, bottom=0.14)
     finish(fig, "fig8_sweep.png")
 
 
