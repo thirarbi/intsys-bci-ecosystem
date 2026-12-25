@@ -23,6 +23,7 @@ def ci_cell(row, i):
 
 
 def main():
+    E.RESULTS.mkdir(exist_ok=True)
     t0 = time.time()
     log = lambda s: print(f"[{time.time() - t0:6.0f}s] {s}", flush=True)
 
@@ -30,7 +31,7 @@ def main():
     runs = {sid: E.batch(o) for sid, o in E.SCENARIOS.items()}
     for sid, rs in runs.items():
         np.savez_compressed(
-            E.RESULTS / f"ts_{sid}.npz" if E.RESULTS.exists() else _mk() / f"ts_{sid}.npz",
+            E.RESULTS / f"ts_{sid}.npz",
             N=np.array([r["N"] for r in rs]), kills=np.array([r["kills"] for r in rs]),
             skill=np.array([r["skill"] for r in rs]), mean_w=np.array([r["mean_w"] for r in rs]),
             shares=np.array([r["shares"] for r in rs]))
@@ -39,10 +40,8 @@ def main():
     E.write_csv("table_ix.csv", head, rows)
     short = ["id", "skenario", "kill puncak/minggu", "minggu puncak", "kill tahun 1",
              "N52 (%)", "N104 (%)", "N260 (%)", "w akhir"]
-    E.write_csv("table_ix_ringkas.md", short, [])  # placeholder replaced below
     with open(E.RESULTS / "table_ix.md", "w") as f:
         f.write(md_table(short, [r[:2] + [ci_cell(r, i) for i in range(7)] for r in rows]) + "\n")
-    (E.RESULTS / "table_ix_ringkas.md").unlink()
 
     log("2x2 factorial")
     E.write_csv("factorial.csv", ["efek", "mean", "lo", "hi"], E.factorial(per_seed))
@@ -95,11 +94,6 @@ def main():
     log("figures")
     figures.make_all()
     log("done")
-
-
-def _mk():
-    E.RESULTS.mkdir(exist_ok=True)
-    return E.RESULTS
 
 
 if __name__ == "__main__":
